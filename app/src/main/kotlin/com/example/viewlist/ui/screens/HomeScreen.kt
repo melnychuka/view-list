@@ -23,7 +23,9 @@ import com.example.viewlist.R
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -53,7 +55,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +70,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -89,10 +94,14 @@ import com.example.viewlist.ui.theme.DeleteRed
 import com.example.viewlist.ui.theme.TextMuted
 import com.example.viewlist.ui.theme.TextPrimary
 import com.example.viewlist.ui.theme.TextSecondary
+import com.example.viewlist.ui.theme.categoryColor
 import com.example.viewlist.viewmodel.MainViewModel
 import com.example.viewlist.viewmodel.UpdateState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import com.example.viewlist.ui.components.CardFigures
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -120,6 +129,20 @@ fun HomeScreen(
     var expandedItemId    by remember { mutableStateOf<Long?>(null) }
     var deleteTarget      by remember { mutableStateOf<EntryWithGenres?>(null) }
     val updateState       by vm.updateState.collectAsStateWithLifecycle()
+    val selectedCategories = remember { mutableStateListOf<String?>(null, null) }
+    val selectedCategory   = selectedCategories[selectedTab]
+
+    LaunchedEffect(Unit) {
+        val (viewed, planned) = vm.loadCategoryFilters()
+        selectedCategories[0] = viewed
+        selectedCategories[1] = planned
+        withContext(Dispatchers.IO) { CardFigures.preload(context) }
+    }
+
+    val filteredEntries = remember(entries, selectedCategory) {
+        if (selectedCategory == null) entries
+        else entries.filter { it.entry.category == selectedCategory }
+    }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
@@ -222,11 +245,28 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text  = "Мій списочок",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = AccentPrimary,
-                        )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Image(
+                                painter      = painterResource(R.drawable.wand),
+                                contentDescription = null,
+                                contentScale = ContentScale.FillWidth,
+                                alignment    = Alignment.CenterStart,
+                                alpha        = 0.28f,
+                                modifier     = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                text  = "Мій списочок",
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    shadow = Shadow(
+                                        color      = Color(0xFF080712).copy(alpha = 0.75f),
+                                        offset     = Offset.Zero,
+                                        blurRadius = 10f,
+                                    ),
+                                ),
+                                color = AccentPrimary,
+                                modifier = Modifier.align(Alignment.CenterStart),
+                            )
+                        }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text  = "Твій особистий медіащоденник",
@@ -300,14 +340,52 @@ fun HomeScreen(
                 )
             }
 
-            if (entries.isEmpty()) {
+            // Category filter chips — always visible, "Всі" last
+            LazyRow(
+                contentPadding        = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier              = Modifier.padding(bottom = 4.dp),
+            ) {
+                items(CATEGORIES) { cat ->
+                    CategoryFilterChip(
+                        label    = cat,
+                        count    = entries.count { it.entry.category == cat },
+                        color    = categoryColor(cat),
+                        selected = selectedCategory == cat,
+                        onClick  = {
+                        val new = if (selectedCategory == cat) null else cat
+                        selectedCategories[selectedTab] = new
+                        vm.saveCategoryFilter(selectedTab, new)
+                    },
+                    )
+                }
+                item {
+                    CategoryFilterChip(
+                        label    = "Всі",
+                        count    = entries.size,
+                        color    = AccentPrimary,
+                        selected = selectedCategory == null,
+                        onClick  = {
+                        selectedCategories[selectedTab] = null
+                        vm.saveCategoryFilter(selectedTab, null)
+                    },
+                    )
+                }
+            }
+
+            if (filteredEntries.isEmpty()) {
                 EmptyState(
                     icon     = if (selectedTab == 0) Icons.Outlined.Movie else Icons.Outlined.Bookmarks,
-                    headline = if (selectedTab == 0) "Ще немає переглядів" else "Список планів порожній",
-                    subtitle = if (selectedTab == 0)
-                        "Натисни кнопку, щоб додати перший перегляд"
-                    else
-                        "Натисни кнопку, щоб почати список",
+                    headline = when {
+                        selectedCategory != null -> "Немає «$selectedCategory» у списку"
+                        selectedTab == 0         -> "Ще немає переглядів"
+                        else                     -> "Список планів порожній"
+                    },
+                    subtitle = when {
+                        selectedCategory != null -> "Спробуй обрати іншу категорію або «Всі»"
+                        selectedTab == 0         -> "Натисни кнопку, щоб додати перший перегляд"
+                        else                     -> "Натисни кнопку, щоб почати список"
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -316,7 +394,7 @@ fun HomeScreen(
                     contentPadding  = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(entries, key = { it.entry.id }) { item ->
+                    items(filteredEntries, key = { it.entry.id }) { item ->
                         Box {
                             val card: @Composable () -> Unit = {
                                 EntryCard(
@@ -495,6 +573,49 @@ private fun EmptyState(
                 style     = MaterialTheme.typography.bodySmall,
                 color     = TextMuted,
                 textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryFilterChip(
+    label: String,
+    count: Int,
+    color: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val bg          = if (selected) color.copy(alpha = 0.14f) else Surface
+    val borderColor = if (selected) color.copy(alpha = 0.50f) else Color.Transparent
+    val textColor   = if (selected) color else TextSecondary
+
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(bg)
+            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text       = label,
+            style      = MaterialTheme.typography.labelMedium,
+            color      = textColor,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(if (selected) color.copy(alpha = 0.18f) else Background)
+                .padding(horizontal = 5.dp, vertical = 1.dp),
+        ) {
+            Text(
+                text  = count.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) color else TextMuted,
             )
         }
     }

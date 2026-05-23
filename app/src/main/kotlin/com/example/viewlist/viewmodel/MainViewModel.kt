@@ -3,8 +3,13 @@ package com.example.viewlist.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.viewlist.data.KEY_PLANNED_CAT
+import com.example.viewlist.data.KEY_VIEWED_CAT
 import com.example.viewlist.data.backup.BackupManager
 import com.example.viewlist.data.db.AppDatabase
+import com.example.viewlist.data.filterDataStore
+import androidx.datastore.preferences.core.edit
+import kotlinx.coroutines.flow.first
 import com.example.viewlist.data.model.Entry
 import com.example.viewlist.data.model.EntryGenreCrossRef
 import com.example.viewlist.data.model.EntryWithGenres
@@ -97,6 +102,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resetUpdateState() { _updateState.value = UpdateState.Idle }
+
+    suspend fun loadCategoryFilters(): Pair<String?, String?> {
+        val p = getApplication<Application>().filterDataStore.data.first()
+        return p[KEY_VIEWED_CAT] to p[KEY_PLANNED_CAT]
+    }
+
+    fun saveCategoryFilter(tabIndex: Int, category: String?) = viewModelScope.launch {
+        getApplication<Application>().filterDataStore.edit { p ->
+            val key = if (tabIndex == 0) KEY_VIEWED_CAT else KEY_PLANNED_CAT
+            if (category == null) p.remove(key) else p[key] = category
+        }
+    }
 
     fun exportJson(onJson: (String) -> Unit) {
         viewModelScope.launch {

@@ -64,11 +64,14 @@ import androidx.compose.runtime.setValue
 import com.example.viewlist.data.model.Genre
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.Image
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.viewlist.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
@@ -97,7 +100,7 @@ import com.example.viewlist.ui.theme.TextPrimary
 import com.example.viewlist.ui.theme.TextSecondary
 import com.example.viewlist.viewmodel.MainViewModel
 
-val CATEGORIES = listOf("Фільм", "Аніме", "Мультфільм", "Серіал", "Інше")
+val CATEGORIES = listOf("Аніме", "Фільм", "Мультфільм", "Серіал", "Інше")
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -188,14 +191,28 @@ fun AddEditEntryScreen(
         },
         containerColor = Background,
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(padding),
         ) {
+            Image(
+                painter      = painterResource(R.drawable.frieren),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                alignment    = Alignment.BottomEnd,
+                alpha        = 0.13f,
+                modifier     = Modifier
+                    .height(260.dp)
+                    .align(Alignment.BottomEnd),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
             // Banner
             BannerSection(
                 imageUrl = imageUrl,
@@ -441,6 +458,7 @@ fun AddEditEntryScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+            }
         }
     }
 

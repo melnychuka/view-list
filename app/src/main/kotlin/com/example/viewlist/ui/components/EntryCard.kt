@@ -34,11 +34,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.viewlist.data.model.EntryWithGenres
 import com.example.viewlist.ui.theme.AccentEmerald
@@ -48,10 +51,10 @@ import com.example.viewlist.ui.theme.BorderColor
 import com.example.viewlist.ui.theme.CardBg
 import com.example.viewlist.ui.theme.CardElevated
 import com.example.viewlist.ui.theme.StarAmber
-import com.example.viewlist.ui.theme.Surface
 import com.example.viewlist.ui.theme.TextMuted
 import com.example.viewlist.ui.theme.TextPrimary
 import com.example.viewlist.ui.theme.TextSecondary
+import com.example.viewlist.ui.theme.categoryColor
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -66,7 +69,9 @@ fun EntryCard(
     modifier: Modifier = Modifier,
 ) {
     val entry = item.entry
-    val statusColor = if (entry.status == "viewed") AccentEmerald else AccentIndigo
+    val isPlanned    = entry.status == "planned"
+    val statusColor  = if (!isPlanned) AccentEmerald else AccentIndigo
+    val figuresReady by CardFigures.ready.collectAsStateWithLifecycle()
 
     Card(
         modifier = modifier
@@ -80,7 +85,16 @@ fun EntryCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min),
+                .height(IntrinsicSize.Min)
+                .drawWithCache {
+                    val baseP = if (isPlanned) CardFigures.clow else CardFigures.sakura
+                    val vbW = if (isPlanned) CLOW_VB_W else SAKURA_VB_W
+                    val vbH = if (isPlanned) CLOW_VB_H else SAKURA_VB_H
+                    val figurePath = if (figuresReady && baseP != null)
+                        positionedFigurePath(baseP, size.width, size.height, vbW, vbH)
+                    else null
+                    onDrawBehind { drawCardAccent(figurePath, isPlanned) }
+                },
         ) {
             // Left status stripe
             Box(
@@ -139,7 +153,11 @@ fun EntryCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MiniChip(text = entry.category, textColor = TextSecondary, bgColor = Surface)
+                    MiniChip(
+                        text = entry.category,
+                        textColor = categoryColor(entry.category),
+                        bgColor = categoryColor(entry.category).copy(alpha = 0.12f),
+                    )
                     MiniChip(
                         text = if (entry.status == "viewed") "Переглянуто" else "Заплановано",
                         textColor = statusColor,
