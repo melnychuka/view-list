@@ -1,0 +1,91 @@
+# Publishes a signed APK as a GitHub Release whenever a version tag is pushed:
+#
+#   git tag v1.2.3
+#   git push origin v1.2.3
+#
+# The app's "Check for updates" installs the newest release. Tags must look like vMAJOR.MINOR.PATCH
+# and be higher than every earlier tag. Signing uses these repository secrets:
+#   RELEASE_KEYSTORE_BASE64 (the .jks file, base64-encoded), RELEASE_KEYSTORE_PASSWORD,
+#   RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # all history and tags, for the version check and release notes
+
+      - name: Check version tag
+        id: version
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME must look like v1.2.3 (each part 0-999)"
+            exit 1
+          fi
+          newest=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n1)
+          if [[ "$newest" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::$GITHUB_REF_NAME must be higher than the existing tag $newest"
+            exit 1
+          fi
+          echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: jetbrains # the JDK that gradle/gradle-daemon-jvm.properties asks for
+          java-version: 21
+          cache: gradle
+
+      - name: Build signed APK
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$RELEASE_KEYSTORE_BASE64" ]]; then
+            echo "::error::Repository secret RELEASE_KEYSTORE_BASE64 is not set"
+            exit 1
+          fi
+          base64 --decode <<< "$RELEASE_KEYSTORE_BASE64" > "$RELEASE_KEYSTORE_PATH"
+          ./gradlew assembleRelease "-PappVersionName=$VERSION"
+
+      - name: Verify APK
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+          "$tools/apksigner" verify --print-certs "$apk"
+          badging=$("$tools/aapt2" dump badging "$apk" | head -n1)
+          echo "$badging"
+          if [[ "$badging" != *"versionName='$VERSION'"* ]]; then
+            echo "::error::APK versionName does not match the tag"
+            exit 1
+          fi
+
+      - name: Write release notes
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          git log --no-merges --pretty='- %s' "${previous:+$previous..}$GITHUB_REF_NAME" > notes.md
+          cat notes.md
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "view-list-$VERSION.apk"
+          gh release create "$GITHUB_REF_NAME" "view-list-$VERSION.apk" \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag

@@ -4,6 +4,17 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// The release workflow passes the version from the git tag (-PappVersionName=1.2.3).
+val appVersionName: String = providers.gradleProperty("appVersionName").getOrElse("1.0.0")
+
+// 1.2.3 -> 1_002_003: newer versions always get a larger versionCode, which Android requires for updates.
+val appVersionCode: Int = run {
+    val (major, minor, patch) = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})""")
+        .matchEntire(appVersionName)?.destructured
+        ?: error("appVersionName must look like 1.2.3 (each part 0-999), got '$appVersionName'")
+    major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()
+}
+
 android {
     namespace = "com.example.viewlist"
     compileSdk = 34
@@ -12,8 +23,8 @@ android {
         applicationId = "com.example.viewlist"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -21,10 +32,28 @@ android {
         }
     }
 
+    signingConfigs {
+        // Provided by the release workflow from the repo's GitHub secrets; without them release APKs are unsigned.
+        val keystorePath = providers.environmentVariable("RELEASE_KEYSTORE_PATH").orNull
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull
+                keyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").orNull
+                keyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // Separate app id, so Android Studio builds install next to the release app instead of clashing with it.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
