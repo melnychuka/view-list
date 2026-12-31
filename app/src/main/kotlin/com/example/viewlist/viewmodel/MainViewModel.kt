@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.viewlist.data.KEY_PLANNED_CAT
+import com.example.viewlist.data.KEY_PLANNED_SORT
+import com.example.viewlist.data.KEY_VIEWED_SORT
 import com.example.viewlist.data.KEY_VIEWED_CAT
 import com.example.viewlist.data.backup.BackupManager
 import com.example.viewlist.data.db.AppDatabase
@@ -106,6 +108,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun loadCategoryFilters(): Pair<String?, String?> {
         val p = getApplication<Application>().filterDataStore.data.first()
         return p[KEY_VIEWED_CAT] to p[KEY_PLANNED_CAT]
+    }
+
+    /** Saved sort per tab as raw "<ORDER>:<asc|desc>" strings (null = default). */
+    suspend fun loadSortPrefs(): Pair<String?, String?> {
+        val p = getApplication<Application>().filterDataStore.data.first()
+        return p[KEY_VIEWED_SORT] to p[KEY_PLANNED_SORT]
+    }
+
+    fun saveSortPref(tabIndex: Int, value: String) = viewModelScope.launch {
+        getApplication<Application>().filterDataStore.edit { p ->
+            p[if (tabIndex == 0) KEY_VIEWED_SORT else KEY_PLANNED_SORT] = value
+        }
     }
 
     fun saveCategoryFilter(tabIndex: Int, category: String?) = viewModelScope.launch {

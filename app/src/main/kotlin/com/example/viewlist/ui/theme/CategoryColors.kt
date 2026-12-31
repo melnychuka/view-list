@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 private val categoryColorMap = mapOf(
     "Фільм"      to Color(0xFF7B8CDE),
     "Аніме"      to AccentPrimary,
-    "Мультфільм" to Color(0xFFE8A47A),
+    "Мультфільм" to Saffron,
     "Серіал"     to AccentIndigo,
     "Інше"       to AccentEmerald,
 )

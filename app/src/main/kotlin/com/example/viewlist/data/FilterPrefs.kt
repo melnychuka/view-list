@@ -10,3 +10,7 @@ val Context.filterDataStore: DataStore<Preferences> by preferencesDataStore(name
 
 val KEY_VIEWED_CAT  = stringPreferencesKey("viewed_cat")
 val KEY_PLANNED_CAT = stringPreferencesKey("planned_cat")
+
+// Sort per tab, stored as "<ORDER>:<asc|desc>", e.g. "TITLE:asc"
+val KEY_VIEWED_SORT  = stringPreferencesKey("viewed_sort")
+val KEY_PLANNED_SORT = stringPreferencesKey("planned_sort")

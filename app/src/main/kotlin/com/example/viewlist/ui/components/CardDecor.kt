@@ -5,6 +5,9 @@ import android.graphics.Paint as NativePaint
 import android.graphics.Path as NativePath
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -37,7 +40,7 @@ internal fun DrawScope.drawCardAccent(figurePath: NativePath?, isPlanned: Boolea
 
     drawRect(
         brush = Brush.horizontalGradient(
-            colors = listOf(Color.Transparent, accent.copy(alpha = 0.24f)),
+            colors = listOf(Color.Transparent, accent.copy(alpha = 0.18f)),
             startX = size.width * 0.28f,
             endX   = size.width,
         ),
@@ -59,5 +62,35 @@ internal fun DrawScope.drawCardAccent(figurePath: NativePath?, isPlanned: Boolea
                 color       = argb
             },
         )
+    }
+}
+
+/**
+ * Gilded tarot-card corners (Clow cards share one ornate frame) drawn just inside
+ * [left, top, right, bottom].
+ */
+internal fun DrawScope.drawCornerFlourishes(
+    left: Float, top: Float, right: Float, bottom: Float,
+    color: Color,
+) {
+    val len  = 14f * density
+    val bend = 5f * density
+    val stroke = Stroke(width = 1f * density)
+    // (corner x, corner y, x direction, y direction)
+    listOf(
+        Triple(left,  top,    1f to 1f),
+        Triple(right, top,    -1f to 1f),
+        Triple(left,  bottom, 1f to -1f),
+        Triple(right, bottom, -1f to -1f),
+    ).forEach { (x, y, dir) ->
+        val (dx, dy) = dir
+        val path = Path().apply {
+            moveTo(x, y + dy * len)
+            lineTo(x, y + dy * bend)
+            quadraticBezierTo(x, y, x + dx * bend, y)
+            lineTo(x + dx * len, y)
+        }
+        drawPath(path, color, style = stroke)
+        drawCircle(color, radius = 1.3f * density, center = Offset(x + dx * 4f * density, y + dy * 4f * density))
     }
 }

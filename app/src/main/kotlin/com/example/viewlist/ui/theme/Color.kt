@@ -27,7 +27,14 @@ val DeleteRed = Color(0xFFFF6B8A)
 // ── Text ──
 val TextPrimary   = Color(0xFFEDE8FF)
 val TextSecondary = Color(0xFF9080C0)
-val TextMuted     = Color(0xFF4A3F6A)
+val TextMuted     = Color(0xFF6A5E94)
 
 // ── Structure ──
 val BorderColor = Color(0xFF1E1B38)
+
+// ── Ornaments — Clow card gilding · Sailor Moon's crescent · Air Nomad saffron & wind ──
+val Gold        = Color(0xFFE2C275)
+val MoonCream   = Color(0xFFFFF4D6)
+val Saffron     = Color(0xFFF2A541)
+val AirCyan     = Color(0xFF8FE3F5)
+val SakuraPetal = Color(0xFFFFB7D5)

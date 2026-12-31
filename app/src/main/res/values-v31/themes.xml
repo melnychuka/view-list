@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ splash: night-sky background instead of the default white -->
+    <style name="Theme.ViewList" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#080712</item>
+        <item name="android:statusBarColor">#0B0F1A</item>
+        <item name="android:navigationBarColor">#0B0F1A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowSplashScreenBackground">#080712</item>
+    </style>
+</resources>

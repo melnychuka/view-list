@@ -1,6 +1,21 @@
 package com.example.viewlist.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.geometry.Offset
+import com.example.viewlist.ui.components.CategoryEmblem
+import com.example.viewlist.ui.components.MagicCircle
+import com.example.viewlist.ui.components.OrnamentDivider
+import com.example.viewlist.ui.components.drawAirEmblem
+import com.example.viewlist.ui.components.drawSparkle
+import com.example.viewlist.ui.components.drawWindSwirl
+import com.example.viewlist.ui.theme.AirCyan
+import com.example.viewlist.ui.theme.Gold
+import com.example.viewlist.ui.theme.MoonCream
+import com.example.viewlist.ui.theme.Saffron
+import com.example.viewlist.ui.theme.categoryColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,9 +37,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.StarHalf
+import androidx.compose.material.icons.automirrored.filled.StarHalf
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,6 +94,8 @@ fun DetailScreen(
 
     LaunchedEffect(entryId) {
         item = vm.findWithGenresById(entryId)
+        // Deleted from the edit screen → nothing to show here, go back to the list
+        if (item == null) onBack()
     }
 
     val entry  = item?.entry  ?: return
@@ -120,10 +136,21 @@ fun DetailScreen(
         },
         containerColor = Background,
     ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+        // Aang's air emblem and gusts, very faint, behind the content
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val d = density
+            drawAirEmblem(Offset(size.width * 0.86f, size.height * 0.80f), 120f * d, AirCyan, alpha = 0.06f, rotation = 20f)
+            drawWindSwirl(Offset(size.width * 0.18f, size.height * 0.93f), 14f * d, 70f * d, Saffron, 0.10f, 2f * d)
+            drawWindSwirl(Offset(size.width * 0.62f, size.height * 0.62f), 9f * d, 50f * d, AirCyan, 0.08f, 1.6f * d)
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
             // ── Hero image ───────────────────────────────────────────────────────
@@ -143,14 +170,15 @@ fun DetailScreen(
                     Box(
                         modifier         = Modifier
                             .fillMaxSize()
-                            .background(Brush.linearGradient(listOf(AccentIndigo, AccentPrimary))),
+                            .background(Brush.linearGradient(listOf(Color(0xFF2D1B4A), categoryColor(entry.category).copy(alpha = 0.45f)))),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            Icons.Outlined.Movie,
-                            contentDescription = null,
-                            tint     = Color.White.copy(alpha = 0.35f),
-                            modifier = Modifier.size(80.dp),
+                        MagicCircle(modifier = Modifier.size(150.dp))
+                        CategoryEmblem(
+                            category = entry.category,
+                            color    = MoonCream,
+                            alpha    = 0.55f,
+                            modifier = Modifier.size(34.dp),
                         )
                     }
                 }
@@ -183,7 +211,7 @@ fun DetailScreen(
 
                 // Category + status chips
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DetailChip(label = entry.category, color = AccentPrimary)
+                    DetailChip(label = entry.category, color = categoryColor(entry.category), emblem = entry.category)
                     val (statusLabel, statusColor) = if (entry.status == "viewed")
                         "Переглянуто" to AccentEmerald
                     else
@@ -191,9 +219,12 @@ fun DetailScreen(
                     DetailChip(label = statusLabel, color = statusColor)
                 }
 
+                Spacer(modifier = Modifier.height(14.dp))
+                OrnamentDivider(alpha = 0.35f)
+
                 // Rating (viewed only, rating > 0)
                 if (entry.status == "viewed" && entry.rating > 0f) {
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     StarRow(rating = entry.rating)
                 }
 
@@ -259,12 +290,21 @@ fun DetailScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(CardBg)
-                            .padding(16.dp),
+                            .border(1.dp, Gold.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
                     ) {
+                        // Decorative opening quote
                         Text(
-                            text  = entry.impression,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary,
+                            text     = "“",
+                            style    = MaterialTheme.typography.displaySmall,
+                            color    = Gold.copy(alpha = 0.35f),
+                            modifier = Modifier.align(Alignment.TopStart).offset(x = (-4).dp, y = (-10).dp),
+                        )
+                        Text(
+                            text     = entry.impression,
+                            style    = MaterialTheme.typography.bodyMedium,
+                            color    = TextPrimary.copy(alpha = 0.85f),
+                            modifier = Modifier.padding(start = 18.dp, top = 4.dp),
                         )
                     }
                 }
@@ -272,17 +312,24 @@ fun DetailScreen(
                 Spacer(modifier = Modifier.height(32.dp))
             }
         }
+        } // Box
     }
 }
 
 @Composable
-private fun DetailChip(label: String, color: Color) {
-    Box(
+private fun DetailChip(label: String, color: Color, emblem: String? = null) {
+    Row(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(color.copy(alpha = 0.14f))
+            .border(1.dp, color.copy(alpha = 0.30f), RoundedCornerShape(8.dp))
             .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (emblem != null) {
+            CategoryEmblem(category = emblem, color = color, modifier = Modifier.size(11.dp))
+        }
         Text(
             text       = label,
             style      = MaterialTheme.typography.labelSmall,
@@ -294,12 +341,20 @@ private fun DetailChip(label: String, color: Color) {
 
 @Composable
 private fun DetailSectionLabel(text: String) {
-    Text(
-        text       = text.uppercase(),
-        style      = MaterialTheme.typography.labelSmall,
-        color      = TextMuted,
-        fontWeight = FontWeight.SemiBold,
-    )
+    Row(
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Canvas(modifier = Modifier.size(10.dp)) {
+            drawSparkle(center, size.minDimension / 2f, Gold, 0.85f)
+        }
+        Text(
+            text       = text.uppercase(),
+            style      = MaterialTheme.typography.labelSmall,
+            color      = Gold.copy(alpha = 0.8f),
+            fontWeight = FontWeight.Bold,
+        )
+    }
 }
 
 @Composable
@@ -311,7 +366,7 @@ private fun StarRow(rating: Float) {
         for (i in 1..5) {
             val icon = when {
                 rating >= i - 0.25f -> Icons.Filled.Star
-                rating >= i - 0.75f -> Icons.Filled.StarHalf
+                rating >= i - 0.75f -> Icons.AutoMirrored.Filled.StarHalf
                 else                -> Icons.Filled.StarBorder
             }
             Icon(

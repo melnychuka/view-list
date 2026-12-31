@@ -1,9 +1,9 @@
 package com.example.viewlist.ui.components
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Path as NativePath
-import androidx.compose.ui.graphics.asAndroidPath
-import androidx.compose.ui.graphics.vector.PathParser as ComposePathParser
+import androidx.core.graphics.PathParser
 import com.example.viewlist.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,9 +25,10 @@ object CardFigures {
         _ready.value = true
     }
 
+    @SuppressLint("RestrictedApi")
     private fun loadPath(context: Context, rawRes: Int): NativePath? =
         try {
             val data = context.resources.openRawResource(rawRes).bufferedReader().readText()
-            ComposePathParser().parsePathString(data).toPath().asAndroidPath()
+            PathParser.createPathFromPathData(data)
         } catch (_: Exception) { null }
 }

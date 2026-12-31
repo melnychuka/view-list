@@ -7,6 +7,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import com.example.viewlist.ui.components.CategoryEmblem
+import com.example.viewlist.ui.theme.Gold
+import com.example.viewlist.ui.theme.categoryColor
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -201,10 +212,25 @@ fun AddEditEntryScreen(
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 alignment    = Alignment.BottomEnd,
-                alpha        = 0.13f,
+                alpha        = 0.16f,
                 modifier     = Modifier
                     .height(260.dp)
-                    .align(Alignment.BottomEnd),
+                    .align(Alignment.BottomEnd)
+                    // Radial fade so the picture's square sky-blue backdrop melts into the night
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                0.0f to Color.Black,
+                                0.55f to Color.Black,
+                                1.0f to Color.Transparent,
+                                center = Offset(size.width * 0.55f, size.height * 0.55f),
+                                radius = size.maxDimension * 0.55f,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
             )
             Column(
                 modifier = Modifier
@@ -240,19 +266,29 @@ fun AddEditEntryScreen(
                 ) {
                     CATEGORIES.forEach { cat ->
                         val selected = category == cat
-                        Box(
+                        val color = categoryColor(cat)
+                        val shape = RoundedCornerShape(10.dp)
+                        Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (selected) AccentPrimary.copy(alpha = 0.18f) else Surface)
+                                .clip(shape)
+                                .background(if (selected) color.copy(alpha = 0.16f) else Surface)
+                                .border(1.dp, if (selected) color.copy(alpha = 0.5f) else Color.Transparent, shape)
                                 .clickable { category = cat }
-                                .padding(vertical = 9.dp),
-                            contentAlignment = Alignment.Center,
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
+                            CategoryEmblem(
+                                category = cat,
+                                color    = color,
+                                alpha    = if (selected) 1f else 0.5f,
+                                modifier = Modifier.size(14.dp),
+                            )
                             Text(
                                 text = cat,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) AccentPrimary else TextSecondary,
+                                color = if (selected) color else TextSecondary,
                                 maxLines = 1,
                             )
                         }
@@ -550,17 +586,18 @@ private fun SectionLabel(text: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Small gilded diamond — a nod to the corner gems on the Clow cards
         Box(
             modifier = Modifier
-                .width(3.dp)
-                .height(12.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(AccentPrimary),
+                .size(7.dp)
+                .rotate(45f)
+                .background(Gold.copy(alpha = 0.85f)),
         )
         Text(
             text = text.uppercase(),
             style = MaterialTheme.typography.labelSmall,
-            color = TextSecondary,
+            color = Gold.copy(alpha = 0.8f),
+            fontWeight = FontWeight.Bold,
         )
     }
 }
