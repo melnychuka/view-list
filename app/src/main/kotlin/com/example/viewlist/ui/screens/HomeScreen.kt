@@ -1,8 +1,6 @@
 @file:Suppress("UNUSED_VALUE")
 package com.example.viewlist.ui.screens
 
-import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -92,7 +90,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.viewlist.R
@@ -128,7 +125,6 @@ import com.example.viewlist.viewmodel.UpdateState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.text.Collator
 import java.util.Locale
 
@@ -274,29 +270,41 @@ fun HomeScreen(
         }
     }
 
-    val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent(),
+    // Backups: the user picks where to save / what to open; the file is streamed, never held in memory
+    var backupBusy by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip"),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            try {
-                val json = context.contentResolver.openInputStream(uri)
-                    ?.bufferedReader()?.readText() ?: return@launch
-                vm.importJson(
-                    json    = json,
-                    onResult = { imp, skip ->
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Імпортовано: $imp, пропущено: $skip")
-                        }
-                    },
-                    onError  = { msg ->
-                        scope.launch { snackbarHostState.showSnackbar("Помилка: $msg") }
-                    },
-                )
-            } catch (_: Exception) {
-                snackbarHostState.showSnackbar("Не вдалося прочитати файл")
-            }
-        }
+        backupBusy = "Створюю резервну копію…"
+        vm.exportBackup(
+            uri     = uri,
+            onDone  = { r ->
+                backupBusy = null
+                scope.launch { snackbarHostState.showSnackbar("Збережено записів: ${r.entries}, зображень: ${r.images}") }
+            },
+            onError = { msg ->
+                backupBusy = null
+                scope.launch { snackbarHostState.showSnackbar("Помилка експорту: $msg") }
+            },
+        )
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        backupBusy = "Відновлюю записи…"
+        vm.importBackup(
+            uri      = uri,
+            onResult = { imp, skip ->
+                backupBusy = null
+                scope.launch { snackbarHostState.showSnackbar("Імпортовано: $imp, пропущено: $skip") }
+            },
+            onError  = { msg ->
+                backupBusy = null
+                scope.launch { snackbarHostState.showSnackbar("Помилка імпорту: $msg") }
+            },
+        )
     }
 
     Scaffold(
@@ -410,14 +418,17 @@ fun HomeScreen(
                                     text    = { Text("Експорт даних") },
                                     onClick = {
                                         menuExpanded = false
-                                        vm.exportJson { json -> shareBackupFile(context, json) }
+                                        val date = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
+                                        exportLauncher.launch("my_listochok_backup_$date.zip")
                                     },
                                 )
                                 DropdownMenuItem(
                                     text    = { Text("Імпорт даних") },
                                     onClick = {
                                         menuExpanded = false
-                                        importLauncher.launch("application/json")
+                                        importLauncher.launch(
+                                            arrayOf("application/zip", "application/x-zip-compressed", "application/json", "application/octet-stream")
+                                        )
                                     },
                                 )
                                 DropdownMenuItem(
@@ -598,6 +609,23 @@ fun HomeScreen(
             }
             } // Column
         } // Box
+    }
+
+    backupBusy?.let { message ->
+        AlertDialog(
+            onDismissRequest = {},
+            containerColor   = Surface,
+            confirmButton    = {},
+            text = {
+                Row(
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = AccentPrimary)
+                    Text(message, color = TextPrimary)
+                }
+            },
+        )
     }
 
     UpdateDialog(
@@ -927,19 +955,6 @@ private fun CategoryFilterChip(
             )
         }
     }
-}
-
-private fun shareBackupFile(context: Context, json: String) {
-    val dir  = File(context.cacheDir, "backup").also { it.mkdirs() }
-    val file = File(dir, "my_listochok_backup.json")
-    file.writeText(json)
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "application/json"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(intent, "Поділитися резервною копією"))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

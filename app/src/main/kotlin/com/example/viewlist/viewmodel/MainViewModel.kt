@@ -1,6 +1,7 @@
 package com.example.viewlist.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.viewlist.data.KEY_PLANNED_CAT
@@ -129,24 +130,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun exportJson(onJson: (String) -> Unit) {
+    /** Streams a .zip backup into [uri] (a file the user picked with "Save as"). */
+    fun exportBackup(
+        uri: Uri,
+        onDone: (BackupManager.ExportResult) -> Unit,
+        onError: (String) -> Unit,
+    ) {
         viewModelScope.launch {
-            val json = backupManager.exportToJson()
-            onJson(json)
+            try {
+                val app = getApplication<Application>()
+                val result = app.contentResolver.openOutputStream(uri, "w")?.use { out ->
+                    backupManager.exportToZip(out)
+                } ?: error("Не вдалося відкрити файл для запису")
+                onDone(result)
+            } catch (e: Throwable) {
+                onError(e.message ?: e.javaClass.simpleName)
+            }
         }
     }
 
-    fun importJson(
-        json: String,
+    /** Imports a .zip (current) or .json (old) backup from [uri]. */
+    fun importBackup(
+        uri: Uri,
         onResult: (imported: Int, skipped: Int) -> Unit,
         onError: (String) -> Unit,
     ) {
         viewModelScope.launch {
             try {
-                val result = backupManager.importFromJson(json)
+                val app = getApplication<Application>()
+                val result = app.contentResolver.openInputStream(uri)?.use { input ->
+                    backupManager.importBackup(input)
+                } ?: error("Не вдалося прочитати файл")
                 onResult(result.imported, result.skipped)
-            } catch (e: Exception) {
-                onError(e.message ?: "Помилка імпорту")
+            } catch (e: Throwable) {
+                onError(e.message ?: e.javaClass.simpleName)
             }
         }
     }
